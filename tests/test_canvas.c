@@ -86,6 +86,37 @@ static void test_fast_rect_matches_path(void)
     zv_surface_release(&b);
 }
 
+/* rect and roundRect leave a lone moveTo at (x, y): with round caps it must not stroke a dot there,
+   and neither does a moveTo with nothing after it; a zero-length lineTo still gets its caps */
+static void test_lone_move_to(void)
+{
+    ZvSurface s;
+    zv_surface_init(&s, NULL, 60, 30);
+    ZvCanvas c;
+    zv_canvas_init(&c, &s, NULL);
+    zv_canvas_set_stroke_color(&c, 0xFFFFFFFFu);
+    zv_canvas_set_line_width(&c, 4);
+    zv_canvas_set_line_cap(&c, ZV_CAP_ROUND);
+    zv_canvas_set_line_join(&c, ZV_JOIN_ROUND);
+    float r = 8;
+    zv_canvas_begin_path(&c);
+    CHECK(zv_canvas_round_rect(&c, 4, 4, 22, 22, &r, 1));
+    CHECK(zv_canvas_stroke(&c));
+    CHECK(alpha_at(&s, 3, 3) == 0 && alpha_at(&s, 4, 4) < 8); /* the corner the subpath was left at (4, 4: the arc edge) */
+    CHECK(alpha_at(&s, 15, 4) == 255); /* the top edge */
+    zv_canvas_begin_path(&c);
+    zv_canvas_move_to(&c, 40, 8);
+    CHECK(zv_canvas_stroke(&c));
+    CHECK(alpha_at(&s, 40, 8) == 0);
+    zv_canvas_begin_path(&c);
+    zv_canvas_move_to(&c, 50, 20);
+    zv_canvas_line_to(&c, 50, 20);
+    CHECK(zv_canvas_stroke(&c));
+    CHECK(alpha_at(&s, 50, 20) > 0);
+    zv_canvas_release(&c);
+    zv_surface_release(&s);
+}
+
 static void test_state_and_clip(void)
 {
     ZvSurface s;
@@ -235,6 +266,7 @@ int main(void)
 {
     test_fast_rect_matches_path();
     test_state_and_clip();
+    test_lone_move_to();
     test_composite_table();
     test_layers_and_images();
     printf("against the browser:\n");

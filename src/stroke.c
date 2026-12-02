@@ -432,7 +432,10 @@ static bool stroke_contour(Stroker *s, const ZvPolyline *in, const ZvContour *c)
     bool ok = true;
     if (m == 1)
     {
-        dot(s, pts[0]);
+        /* a zero-length segment gets its caps; a lone moveTo (the one rect and roundRect leave
+           at the corner, or a moveTo with nothing after it) draws nothing, as in the Canvas */
+        if (n > 1)
+            dot(s, pts[0]);
     }
     else if (m >= 2)
     {
